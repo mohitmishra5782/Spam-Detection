@@ -46,11 +46,8 @@ def _extract_top_signals(
         # Linear classifiers orient coef_ toward classes_[1].
         weights = clf.coef_[0] if spam_index == 1 else -clf.coef_[0]
     elif hasattr(clf, "feature_log_prob_") and clf.feature_log_prob_.shape[0] >= 2:
-        # Convert the model's class ordering into a positive spam direction.
-        if clf.__class__.__name__ == "ComplementNB":
-            weights = clf.feature_log_prob_[ham_index] - clf.feature_log_prob_[spam_index]
-        else:
-            weights = clf.feature_log_prob_[spam_index] - clf.feature_log_prob_[ham_index]
+        # Naive Bayes class scores use these log-probability weights directly.
+        weights = clf.feature_log_prob_[spam_index] - clf.feature_log_prob_[ham_index]
     else:
         return []
 
