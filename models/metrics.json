@@ -1,0 +1,81 @@
+{
+  "dataset": {
+    "raw_rows": 5572,
+    "unique_rows": 5158,
+    "spam_count": 642,
+    "ham_count": 4516,
+    "train_size": 4126,
+    "test_size": 1032
+  },
+  "best_model": "Logistic Regression",
+  "models": {
+    "Multinomial Naive Bayes": {
+      "accuracy": 0.9806,
+      "precision": 1.0,
+      "recall": 0.8438,
+      "f1": 0.9153,
+      "roc_auc": 0.9869,
+      "confusion_matrix": [
+        [
+          904,
+          0
+        ],
+        [
+          20,
+          108
+        ]
+      ]
+    },
+    "Complement Naive Bayes": {
+      "accuracy": 0.9816,
+      "precision": 0.916,
+      "recall": 0.9375,
+      "f1": 0.9266,
+      "roc_auc": 0.9869,
+      "confusion_matrix": [
+        [
+          893,
+          11
+        ],
+        [
+          8,
+          120
+        ]
+      ]
+    },
+    "Logistic Regression": {
+      "accuracy": 0.9903,
+      "precision": 0.9683,
+      "recall": 0.9531,
+      "f1": 0.9606,
+      "roc_auc": 0.9986,
+      "confusion_matrix": [
+        [
+          900,
+          4
+        ],
+        [
+          6,
+          122
+        ]
+      ]
+    },
+    "SGD Classifier (Log-Loss)": {
+      "accuracy": 0.9893,
+      "precision": 0.968,
+      "recall": 0.9453,
+      "f1": 0.9565,
+      "roc_auc": 0.9984,
+      "confusion_matrix": [
+        [
+          900,
+          4
+        ],
+        [
+          7,
+          121
+        ]
+      ]
+    }
+  }
+}
