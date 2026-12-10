@@ -1,6 +1,7 @@
 """Inference and explainability helpers for the Spam Detection pipeline."""
 
 import argparse
+import math
 from pathlib import Path
 from typing import Any
 
@@ -35,14 +36,21 @@ def _extract_top_signals(
     if len(nonzero_indices) == 0:
         return []
 
+    classes = list(pipeline.classes_)
+    if 0 not in classes or 1 not in classes:
+        return []
+    spam_index = classes.index(1)
+    ham_index = classes.index(0)
+
     if hasattr(clf, "coef_"):
-        weights = clf.coef_[0]
+        # Linear classifiers orient coef_ toward classes_[1].
+        weights = clf.coef_[0] if spam_index == 1 else -clf.coef_[0]
     elif hasattr(clf, "feature_log_prob_") and clf.feature_log_prob_.shape[0] >= 2:
-        # ComplementNB stores complement probabilities; MultinomialNB stores class log-probs.
+        # Convert the model's class ordering into a positive spam direction.
         if clf.__class__.__name__ == "ComplementNB":
-            weights = clf.feature_log_prob_[0] - clf.feature_log_prob_[1]
+            weights = clf.feature_log_prob_[ham_index] - clf.feature_log_prob_[spam_index]
         else:
-            weights = clf.feature_log_prob_[1] - clf.feature_log_prob_[0]
+            weights = clf.feature_log_prob_[spam_index] - clf.feature_log_prob_[ham_index]
     else:
         return []
 
@@ -68,8 +76,8 @@ def predict_message(
     threshold: float = 0.5,
 ) -> dict[str, Any]:
     """Predict whether a single message is spam or ham with probability and token signals."""
-    if not 0.0 <= threshold <= 1.0:
-        raise ValueError("threshold must be between 0.0 and 1.0")
+    if not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be a finite number between 0.0 and 1.0")
 
     model = pipeline if pipeline is not None else load_model()
     cleaned = clean_text(message)
@@ -113,6 +121,8 @@ def predict_batch(
     threshold: float = 0.5,
 ) -> list[dict[str, Any]]:
     """Predict spam/ham labels and probabilities for a list of messages."""
+    if not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be a finite number between 0.0 and 1.0")
     model = pipeline if pipeline is not None else load_model()
     return [predict_message(msg, pipeline=model, threshold=threshold) for msg in messages]
 
@@ -126,8 +136,11 @@ def main() -> None:
 
     model = load_model(args.model)
 
-    if args.message:
+    if args.message is not None:
         result = predict_message(args.message, pipeline=model, threshold=args.threshold)
+        if result["label"] == "invalid":
+            print("Please provide a non-empty message.")
+            return
         print(
             f"Prediction: {result['label'].upper()} "
             f"(spam={result['spam_probability']:.2%}, ham={result['ham_probability']:.2%})"
