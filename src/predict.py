@@ -68,21 +68,33 @@ def predict_message(
     threshold: float = 0.5,
 ) -> dict[str, Any]:
     """Predict whether a single message is spam or ham with probability and token signals."""
+    if not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be between 0.0 and 1.0")
+
     model = pipeline if pipeline is not None else load_model()
     cleaned = clean_text(message)
     if not cleaned:
         return {
-            "label": "ham",
+            "label": "invalid",
             "is_spam": False,
-            "spam_probability": 0.0,
-            "ham_probability": 1.0,
+            "spam_probability": None,
+            "ham_probability": None,
             "cleaned_text": cleaned,
             "top_signals": [],
         }
 
+    if not hasattr(model, "classes_"):
+        raise ValueError("The loaded model does not expose class labels.")
+
+    classes = list(model.classes_)
+    if 0 not in classes or 1 not in classes:
+        raise ValueError(
+            "The spam model must be trained with both classes: 0 (ham) and 1 (spam)."
+        )
+
     probs = model.predict_proba([message])[0]
-    ham_prob = float(probs[0])
-    spam_prob = float(probs[1])
+    ham_prob = float(probs[classes.index(0)])
+    spam_prob = float(probs[classes.index(1)])
     is_spam = spam_prob >= threshold
 
     return {
