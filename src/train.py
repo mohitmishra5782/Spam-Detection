@@ -101,8 +101,11 @@ def make_pipeline(classifier: Any) -> Pipeline:
 def evaluate_pipeline(pipeline: Pipeline, X_test: pd.Series, y_test: pd.Series) -> dict[str, Any]:
     """Compute classification metrics for a fitted spam detection pipeline."""
     y_pred = pipeline.predict(X_test)
-    y_prob = pipeline.predict_proba(X_test)[:, 1]
-    cm = confusion_matrix(y_test, y_pred)
+    classes = list(pipeline.classes_)
+    if 1 not in classes:
+        raise ValueError("The fitted model does not contain the spam class (1).")
+    y_prob = pipeline.predict_proba(X_test)[:, classes.index(1)]
+    cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
 
     return {
         "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
@@ -125,13 +128,29 @@ def train_and_evaluate(
     raw_df = load_dataset(data_path)
     df = raw_df.drop_duplicates(subset=["label", "message"]).reset_index(drop=True)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        df["message"],
-        df["target"],
-        test_size=test_size,
-        stratify=df["target"],
-        random_state=random_state,
-    )
+    if not 0.0 < test_size < 1.0:
+        raise ValueError("test_size must be greater than 0 and less than 1.")
+    if df["target"].nunique() != 2:
+        raise ValueError("Training data must contain both ham and spam messages.")
+    class_counts = df["target"].value_counts()
+    if len(df) < 4 or int(class_counts.min()) < 2:
+        raise ValueError(
+            "At least two unique examples of each class (ham and spam) are required."
+        )
+
+    try:
+        X_train, X_test, y_train, y_test = train_test_split(
+            df["message"],
+            df["target"],
+            test_size=test_size,
+            stratify=df["target"],
+            random_state=random_state,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            "Dataset is too small for the selected test_size. Add more ham/spam "
+            "examples or choose a larger test_size."
+        ) from exc
 
     results: dict[str, dict[str, Any]] = {}
     fitted_pipelines: dict[str, Pipeline] = {}
