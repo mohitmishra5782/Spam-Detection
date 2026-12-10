@@ -48,6 +48,16 @@ class TestTrainingAndPrediction(unittest.TestCase):
         self.assertEqual(res["label"], "ham")
         self.assertLess(res["spam_probability"], 0.4)
 
+    def test_empty_message_is_not_misclassified_as_ham(self):
+        res = predict_message("   ", pipeline=self.model)
+        self.assertEqual(res["label"], "invalid")
+        self.assertIsNone(res["spam_probability"])
+        self.assertIsNone(res["ham_probability"])
+
+    def test_invalid_threshold_is_rejected(self):
+        with self.assertRaises(ValueError):
+            predict_message("Hello there", pipeline=self.model, threshold=1.5)
+
     def test_batch_prediction_returns_matching_length(self):
         msgs = [
             "Free entry to win cash prize! Text WIN to 87121",
@@ -58,7 +68,7 @@ class TestTrainingAndPrediction(unittest.TestCase):
         self.assertEqual(len(results), 3)
         self.assertTrue(results[0]["is_spam"])
         self.assertFalse(results[1]["is_spam"])
-        self.assertFalse(results[2]["is_spam"])
+        self.assertEqual(results[2]["label"], "invalid")
 
     def test_train_on_custom_csv(self):
         with tempfile.TemporaryDirectory() as tmpdir:
