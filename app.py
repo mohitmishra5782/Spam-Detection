@@ -121,11 +121,21 @@ def main() -> None:
         if st.button("Run Batch Prediction"):
             messages: list[str] = []
             if uploaded_file is not None:
-                df_in = pd.read_csv(uploaded_file)
-                if "message" not in df_in.columns:
-                    st.error("Uploaded CSV must contain a `message` column.")
-                else:
-                    messages = df_in["message"].dropna().astype(str).tolist()
+                try:
+                    df_in = pd.read_csv(uploaded_file)
+                    if "message" not in df_in.columns:
+                        st.error("Uploaded CSV must contain a `message` column.")
+                    else:
+                        messages = (
+                            df_in["message"]
+                            .dropna()
+                            .astype(str)
+                            .map(str.strip)
+                            .loc[lambda values: values.ne("")]
+                            .tolist()
+                        )
+                except (pd.errors.ParserError, UnicodeDecodeError, ValueError) as exc:
+                    st.error(f"Could not read the uploaded CSV: {exc}")
             elif batch_text.strip():
                 messages = [line.strip() for line in batch_text.splitlines() if line.strip()]
 
